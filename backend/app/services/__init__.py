@@ -20,6 +20,11 @@ from app.services.family_notify import FamilyNotifyService
 from app.services.service_eval import ServiceEvalService
 from app.services.agency_link import AgencyLinkService
 from app.services.fund_use import FundUseService
+from app.services.device_move import (
+    DeviceLedgerService,
+    DeviceMoveItemService,
+    DeviceMoveService,
+)
 
 SERVICES: dict[str, BaseModuleService] = {
     "elder": ElderService(),
@@ -40,6 +45,9 @@ SERVICES: dict[str, BaseModuleService] = {
     "service_eval": ServiceEvalService(),
     "agency_link": AgencyLinkService(),
     "fund_use": FundUseService(),
+    "device_move": DeviceMoveService(),
+    "device_move_item": DeviceMoveItemService(),
+    "device_ledger": DeviceLedgerService(),
 }
 
 

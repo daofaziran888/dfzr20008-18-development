@@ -32,6 +32,13 @@ from app.business import (
     verify_medication_adherence,
     visit_feedback_to_health,
 )
+from app.schemas import (
+    CourseDevicePayload,
+    LedgerPayload,
+    MoveBatchPayload,
+    MoveItemPayload,
+)
+from app.services import device_move, rehab_course
 
 router = APIRouter(prefix="/api/business", tags=["跨模块业务"])
 
@@ -322,3 +329,134 @@ def api_nurse_dashboard() -> dict[str, Any]:
 def api_health_manager_dashboard() -> dict[str, Any]:
     """健康管理师看板。"""
     return health_manager_dashboard()
+
+
+# ============================================================================
+# 链 14：辅具批量移库 → 库存台账 → 康复训练课程确认
+# ============================================================================
+
+@router.post("/device-move/batches")
+def api_create_move_batch(payload: MoveBatchPayload) -> dict[str, Any]:
+    """库管按移库交接清单发起批量移库，只能移动清单上点名的辅具。"""
+    return device_move.create_move_batch(
+        payload.device_ids,
+        target_location=payload.target_location,
+        keeper=payload.keeper,
+        remark=payload.remark or "",
+    )
+
+
+@router.get("/device-move/batches")
+def api_list_move_batches() -> dict[str, Any]:
+    """移库交接清单列表。"""
+    batches = device_move.list_move_batches()
+    return {"items": batches, "total": len(batches)}
+
+
+@router.get("/device-move/batches/{batch_id}")
+def api_get_move_batch(batch_id: int) -> dict[str, Any]:
+    """清单详情：批次主信息 + 每台辅具的交割明细。"""
+    batch = device_move.get_move_batch(batch_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail=f"移库交接清单 {batch_id} 不存在")
+    return {"batch": batch, "items": device_move.list_move_items(batch_id)}
+
+
+@router.post("/device-move/batches/{batch_id}/dispatch")
+def api_dispatch_move_item(batch_id: int, payload: MoveItemPayload) -> dict[str, Any]:
+    """原库办理单台出库；重复调用幂等，不产生重复交割。"""
+    return device_move.dispatch_move_item(
+        batch_id, payload.device_id, handler=payload.handler
+    )
+
+
+@router.post("/device-move/batches/{batch_id}/retry-dispatch")
+def api_retry_dispatch(batch_id: int, payload: MoveItemPayload) -> dict[str, Any]:
+    """批量重试出库：已交割的跳过，未出库的补办，全程幂等。"""
+    return device_move.retry_dispatch_batch(batch_id, handler=payload.handler)
+
+
+@router.post("/device-move/batches/{batch_id}/suspend")
+def api_suspend_move_item(batch_id: int, payload: MoveItemPayload) -> dict[str, Any]:
+    """暂扣某台辅具的出库确认（领用结果未核实）。"""
+    return device_move.suspend_move_item(
+        batch_id, payload.device_id, reason=payload.reason or "领用结果待核实"
+    )
+
+
+@router.post("/device-move/batches/{batch_id}/supplement-pickup")
+def api_supplement_pickup(batch_id: int, payload: MoveItemPayload) -> dict[str, Any]:
+    """原老师确认取走设备后补交领用结果，保留未办出库交割状态。"""
+    return device_move.supplement_pickup(
+        batch_id,
+        payload.device_id,
+        handler=payload.handler,
+        note=payload.note or "原老师已取走设备",
+    )
+
+
+@router.post("/device-move/batches/{batch_id}/receive")
+def api_receive_move_item(batch_id: int, payload: MoveItemPayload) -> dict[str, Any]:
+    """新库签收单台辅具。"""
+    return device_move.receive_move_item(
+        batch_id, payload.device_id, handler=payload.handler
+    )
+
+
+@router.post("/device-move/batches/{batch_id}/receive-all")
+def api_receive_move_batch(batch_id: int, payload: MoveItemPayload) -> dict[str, Any]:
+    """新库批量签收已出库的辅具。"""
+    return device_move.receive_move_batch(batch_id, handler=payload.handler)
+
+
+@router.get("/device-ledger")
+def api_list_ledger(device_id: int | None = Query(default=None)) -> dict[str, Any]:
+    """库存台账流水（只追加不改写），可按辅具筛选。"""
+    items = device_move.list_ledger(device_id)
+    return {"items": items, "total": len(items)}
+
+
+@router.post("/device-ledger/issue")
+def api_record_issue(payload: LedgerPayload) -> dict[str, Any]:
+    """补报领用结果，原记录保留，只追加新流水。"""
+    return device_move.record_ledger_issue(
+        payload.device_id,
+        handler=payload.handler,
+        result=payload.result,
+        elder_name=payload.elder_name or "",
+    )
+
+
+@router.post("/device-ledger/return")
+def api_record_return(payload: LedgerPayload) -> dict[str, Any]:
+    """登记归还检查结果。"""
+    return device_move.record_ledger_return(
+        payload.device_id, handler=payload.handler, result=payload.result
+    )
+
+
+@router.post("/rehab-courses/apply-device")
+def api_apply_device_for_course(payload: CourseDevicePayload) -> dict[str, Any]:
+    """排课员为课程申请辅具并关联移库交接清单。"""
+    return rehab_course.apply_device_for_course(
+        payload.course_id, payload.device_id, move_list_id=payload.move_list_id
+    )
+
+
+@router.post("/rehab-courses/{course_id}/confirm")
+def api_confirm_rehab_course(course_id: int) -> dict[str, Any]:
+    """确认课程：只有所需辅具完成出库才能确认。"""
+    return rehab_course.confirm_rehab_course(course_id)
+
+
+@router.get("/rehab-courses/dispatch")
+def api_course_dispatch_overview() -> dict[str, Any]:
+    """训练页核对：可确认的课程、被阻塞课程与未办交割设备。"""
+    return rehab_course.pending_dispatch_overview()
+
+
+@router.get("/rehab-courses")
+def api_list_courses() -> dict[str, Any]:
+    """课程与辅具交割状态对照。"""
+    items = rehab_course.list_courses_with_dispatch()
+    return {"items": items, "total": len(items)}

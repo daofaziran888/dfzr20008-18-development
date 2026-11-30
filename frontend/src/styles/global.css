@@ -70,3 +70,16 @@ body { margin: 0; background: #f6f8fb; color: #1f2937; }
 .analysis-chart { display: flex; align-items: flex-end; gap: 8px; height: 160px; padding: 12px 0; }
 .analysis-bar { flex: 1; border-radius: 4px 4px 0 0; background: var(--brand); min-width: 24px; position: relative; transition: height 0.4s; }
 .analysis-bar span { position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); font-size: 10px; color: var(--muted); white-space: nowrap; }
+/* 批量移库工作台 */
+.tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: #e2e8f0; color: #334155; margin-left: 6px; }
+.tag-ok { background: #dcfce7; color: #15803d; }
+.tag-warn { background: #fef3c7; color: #b45309; }
+.tag-info { background: #dbeafe; color: #1d4ed8; }
+.muted { color: var(--muted); font-size: 12px; margin-left: 6px; }
+.small { font-size: 12px; }
+.batch-card { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+.batch-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.block-title { margin: 18px 0 8px; font-size: 15px; }
+.analysis-form .grow { flex: 1; min-width: 200px; }
+.analysis-form select { padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
+.link:disabled { color: #94a3b8; cursor: not-allowed; }

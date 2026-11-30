@@ -29,3 +29,30 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+
+
+class MoveBatchPayload(BaseModel):
+    device_ids: list[int] = Field(default_factory=list)
+    target_location: str
+    keeper: str
+    remark: str | None = None
+
+
+class MoveItemPayload(BaseModel):
+    device_id: int
+    handler: str = ""
+    reason: str | None = None
+    note: str | None = None
+
+
+class CourseDevicePayload(BaseModel):
+    course_id: int
+    device_id: int
+    move_list_id: int | None = None
+
+
+class LedgerPayload(BaseModel):
+    device_id: int
+    handler: str
+    result: str
+    elder_name: str | None = None

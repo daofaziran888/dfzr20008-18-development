@@ -14,7 +14,7 @@ class TestHealth:
         data = resp.json()
         assert data["ok"] is True
         assert data["app"] == "社区居家养老管理平台"
-        assert data["modules"] == 18
+        assert data["modules"] == 21
 
     def test_overview_has_cards(self, client, seed_store):
         resp = client.get("/api/overview")
